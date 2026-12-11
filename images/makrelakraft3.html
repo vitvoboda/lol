@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Makrela Kraft 3</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:Arial;background:#87ceeb;color:white}
+canvas{position:fixed;inset:0;z-index:0}
+button{background:#426b39;color:white;border:1px solid #89a879;border-radius:6px;padding:9px;margin:3px;cursor:pointer}
+button:hover{background:#638e45}
+button:disabled{opacity:.35}
+#hud,#inventory,#hotbar,#help,#crosshair,#message{position:absolute;z-index:3}
+#hud{top:10px;left:10px;background:#17251dee;padding:12px;border-radius:10px;width:210px}
+#inventory{top:10px;right:10px;width:250px;max-height:85vh;overflow:auto;background:#17251df5;padding:12px}
+#hotbar{bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:5px;background:#17251dee;padding:6px;border-radius:8px}
+.slot{width:65px;height:58px;background:#344b32;border:2px solid #829b75;text-align:center;padding:5px;cursor:pointer;font-size:11px;overflow:hidden}
+.slot.active{border:3px solid yellow}
+#crosshair{top:50%;left:50%;transform:translate(-50%,-50%);font-size:25px;pointer-events:none}
+#help{bottom:80px;left:50%;transform:translateX(-50%);background:#17251dee;padding:8px;border-radius:8px;font-size:12px}
+#message{top:40%;left:50%;transform:translateX(-50%);background:#17251dee;padding:15px;border-radius:8px;display:none}
+#start{position:absolute;z-index:10;inset:0;background:#14251bee;display:flex;align-items:center;justify-content:center;text-align:center}
+#start button{font-size:22px;padding:14px 35px}
+.item{padding:5px;border-bottom:1px solid #52634a}
+.small{font-size:11px;color:#ccc}
+#benchScreen{position:absolute;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:8}
+#benchPanel{background:#243d27;padding:25px;border:2px solid #a0bd7b;border-radius:12px;width:min(420px,90vw);max-height:85vh;overflow:auto}
+#benchRecipes button{width:100%;text-align:left;margin:4px 0}
+#hand{position:fixed;z-index:2;right:7%;bottom:-18px;width:150px;height:190px;pointer-events:none;display:none;transform:rotate(-8deg)}
+#hand .palm{position:absolute;right:16px;bottom:0;width:105px;height:115px;background:linear-gradient(135deg,#e9b18a,#b87550);border:4px solid #75452f;border-radius:48% 45% 25% 35%;transform:rotate(-18deg);box-shadow:inset -12px -8px 0 #a96043}
+#hand .finger{position:absolute;background:linear-gradient(90deg,#efbd96,#bd805e);border:3px solid #75452f;border-radius:18px;height:70px;width:25px;bottom:78px}
+#hand .f1{right:85px;transform:rotate(-28deg)}#hand .f2{right:61px;bottom:99px;transform:rotate(-12deg)}#hand .f3{right:37px;bottom:100px;transform:rotate(5deg)}#hand .f4{right:13px;bottom:83px;transform:rotate(22deg)}
+#hand .thumb{position:absolute;right:94px;bottom:34px;width:32px;height:70px;background:#d99b76;border:3px solid #75452f;border-radius:18px;transform:rotate(-48deg)}
+</style>
+</head>
+<body>
+
+<div id="start">
+<div>
+<h1 style="font-size:38px;color:#a5e18b">🐟 MAKRELA KRAFT 3</h1>
+<h3>3D svět s kopci, jeskyněmi, vodou, lávou a stavěním</h3>
+<p>WASD – pohyb<br>MEZERNÍK – skok<br>Myš – rozhlížení<br>Levý klik – těžení<br>Pravý klik – položit blok<br>1–5 – nástroje / prázdná ruka<br>E – pracovní stůl<br>ESC – uvolnění kurzoru</p>
+<button onclick="startGame()">HRÁT</button>
+</div>
+</div>
+
+<div id="hud">
+<h2>🐟 MAKRELA KRAFT 3</h2>
+<div id="tool"></div>
+<div id="durability"></div>
+<hr>
+<div id="target">Najdi surovinu</div>
+<div id="benchInfo">Stůl: nemáš</div>
+<div id="benchDistance"></div>
+</div>
+
+<div id="inventory">
+<h3>🎒 Inventář</h3>
+<div id="items"></div>
+<hr>
+<h3>🛠️ Výroba</h3>
+<div id="recipes"></div>
+<hr>
+<button onclick="placeTable()">🪑 Položit stůl</button>
+<p class="small">Stiskni E poblíž stolu.</p>
+<hr>
+<h3>🧱 Stavění</h3>
+<p class="small">Vyber blok a klikni pravým tlačítkem na svět.</p>
+<button onclick="chooseBlock('Hlína')">Hlína</button>
+<button onclick="chooseBlock('Stavební kámen')">Kámen</button>
+<button onclick="chooseBlock('Dřevěný blok')">Dřevo</button>
+<div id="buildInfo" class="small"></div>
+</div>
+
+<div id="crosshair">+</div>
+<div id="hand"><div class="finger f1"></div><div class="finger f2"></div><div class="finger f3"></div><div class="finger f4"></div><div class="thumb"></div><div class="palm"></div></div>
+<div id="hotbar"></div>
+<div id="help">WASD | Mezerník: skok | Levý klik: těžení | Pravý klik: stavění | Prázdný slot: ruka | E: stůl | ESC: kurzor</div>
+<div id="message"></div>
+
+<div id="benchScreen">
+<div id="benchPanel">
+<h2>🛠️ PRACOVNÍ STŮL</h2>
+<p>Vyrob si nástroje!</p>
+<div id="benchRecipes"></div>
+<button onclick="closeBench()" style="width:100%">Zavřít [E]</button>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if(!window.THREE){
+ alert("Three.js se nenačetlo. Zkontroluj internet.");
+ throw new Error("Three.js není dostupné");
+}
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,35,115);
+
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,200);
+camera.position.set(0,1.7,8);
+camera.rotation.order="YXZ";
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x526b39,1.5));
+
+const sun=new THREE.DirectionalLight(0xffffff,1.3);
+sun.position.set(30,50,20);
+sun.castShadow=true;
+scene.add(sun);
+
+function mat(c){
+return new THREE.MeshStandardMaterial({color:c});
+}
+
+// KOSTKOVANY SVET: kopce, jeskynni tunely a podzemni vrstvy
+const worldBlocks=[];
+const placedBlocks=[];
+const blockGeo=new THREE.BoxGeometry(2,2,2);
+const blockMaterials={
+ grass:mat(0x5b9b3b),
+ dirt:mat(0x80502d),
+ stone:mat(0x777777),
+ water:new THREE.MeshStandardMaterial({color:0x168be0,transparent:true,opacity:.78}),
+ lava:new THREE.MeshStandardMaterial({color:0xff5a08,emissive:0xff3b00,emissiveIntensity:1.1})
+};
+const caveCenters=[
+ {x:-18,z:-12,r:5},
+ {x:20,z:15,r:5},
+ {x:-5,z:28,r:4.5}
+];
+function terrainHeight(x,z){
+ return 2+Math.max(0,
+   Math.sin(x*.11)*2.1+
+   Math.cos(z*.13)*1.8+
+   Math.sin((x+z)*.075)*2.4
+ );
+}
+function inCave(x,y,z){
+ for(const c of caveCenters){
+   const dx=x-c.x, dz=z-c.z;
+   const tunnelZ=c.z+Math.sin(dx*.22)*2;
+   if(Math.abs(dx)<9 && Math.abs(z-tunnelZ)<2.8 && y>=0 && y<4.1) return true;
+   if(Math.hypot(dx,dz)<c.r && y>=0 && y<4.1) return true;
+ }
+ return false;
+}
+function addWorldBlock(x,y,z,kind){
+ const mesh=new THREE.Mesh(blockGeo,blockMaterials[kind]);
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ mesh.userData={worldBlock:true,kind};
+ scene.add(mesh);
+ worldBlocks.push(mesh);
+ return mesh;
+}
+for(let x=-80;x<=80;x+=2){
+ for(let z=-80;z<=80;z+=2){
+   const h=Math.floor(terrainHeight(x,z));
+   for(let y=-2;y<=h;y+=2){
+     if(inCave(x,y,z)) continue;
+     const top=y>=h-1;
+     const soil=y>=h-3;
+     addWorldBlock(x,y,z,top?"grass":soil?"dirt":"stone");
+   }
+ }
+}
+function addPool(x,y,z,sx,sz,kind){
+ const mesh=new THREE.Mesh(
+   new THREE.BoxGeometry(sx,.22,sz),
+   blockMaterials[kind]
+ );
+ mesh.position.set(x,y,z);
+ mesh.userData={liquid:true,kind};
+ scene.add(mesh);
+ worldBlocks.push(mesh);
+}
+addPool(-29,2.1,18,8,6,"water");
+addPool(27,1.1,-24,7,7,"water");
+addPool(-5,-1.7,28,4,3,"lava");
+addPool(20,-1.7,15,3,3,"lava");
+
+const PLAYER_HEIGHT = 4;
+const PLAYER_WIDTH = 2;
+const PLAYER_RADIUS = PLAYER_WIDTH / 2 - 0.02;
+const PLAYER_EYE_HEIGHT = 3.6;
+
+function groundHeightAt(x,z){
+ let highest=-Infinity;
+ for(const b of [...worldBlocks,...placedBlocks]){
+   if(b.userData.liquid) continue;
+   const halfX=(b.geometry.parameters.width||2)/2;
+   const halfY=(b.geometry.parameters.height||2)/2;
+   const halfZ=(b.geometry.parameters.depth||2)/2;
+   if(x>=b.position.x-halfX && x<=b.position.x+halfX &&
+      z>=b.position.z-halfZ && z<=b.position.z+halfZ){
+     highest=Math.max(highest,b.position.y+halfY);
+   }
+ }
+ return highest;
+}
+
+const spawnGround=groundHeightAt(0,8);
+camera.position.set(0,(Number.isFinite(spawnGround)?spawnGround:terrainHeight(0,8))+PLAYER_EYE_HEIGHT,8);
+
+const inventory={
+Dřevo:0,Prkna:0,Tyčky:0,Kámen:0,
+Hlína:24,"Stavební kámen":12,"Dřevěný blok":8,
+Železo:0,Diamant:0,"Výrobní stůl":0
+};
+
+const tools={
+"Dřevěná sekera":{type:"axe",power:1,dur:30,emoji:"🪓"},
+"Kamenná sekera":{type:"axe",power:2,dur:60,emoji:"🪓"},
+"Železná sekera":{type:"axe",power:3,dur:100,emoji:"🪓"},
+"Dřevěný krumpáč":{type:"pick",power:1,dur:30,emoji:"⛏️"},
+"Kamenný krumpáč":{type:"pick",power:2,dur:60,emoji:"⛏️"},
+"Železný krumpáč":{type:"pick",power:3,dur:100,emoji:"⛏️"},
+"Diamantový krumpáč":{type:"pick",power:4,dur:180,emoji:"💎"},
+"Motyka":{type:"hoe",power:1,dur:40,emoji:"🌱"},
+"Meč":{type:"sword",power:2,dur:60,emoji:"⚔️"}
+};
+
+let currentTool="Dřevěná sekera";
+let durability={"Dřevěná sekera":30};
+let hotbar=["Dřevěná sekera",null,null,null,null];
+
+let hasBench=false,bench=null,benchActive=false;
+let placing=false,preview=null;
+let buildBlock="Hlína";
+let yaw=0,pitch=0,locked=false,gameStarted=false;
+
+let verticalVelocity=0;
+const GRAVITY=22;
+const JUMP_SPEED=9.5;
+let jumpQueued=false;
+let miningHeld=false;
+let miningBlock=null;
+let miningProgress=0;
+const blockMineTimes={grass:0.45,dirt:0.7,wood:1.25,stone:2.6};
+
+const objects=[];
+const keys={};
+
+function msg(text){
+const el=document.getElementById("message");
+el.textContent=text;
+el.style.display="block";
+clearTimeout(window.messageTimer);
+window.messageTimer=setTimeout(()=>el.style.display="none",1800);
+}
+
+function update(){
+document.getElementById("tool").textContent=
+currentTool?tools[currentTool].emoji+" "+currentTool:"✋ Nemáš žádný nástroj";
+
+document.getElementById("durability").textContent=
+currentTool?"Durabilita: "+(durability[currentTool]??tools[currentTool].dur)+"/"+tools[currentTool].dur:"Durabilita: žádná";
+
+document.getElementById("benchInfo").textContent=
+"🛠️ Stůl: "+(hasBench?"položený":"nemáš");
+document.getElementById("hand").style.display=currentTool?"none":"block";
+
+document.getElementById("items").innerHTML=
+Object.entries(inventory).map(([k,v])=>
+`<div class="item">${k}: <b>${v}</b></div>`).join("");
+
+document.getElementById("hotbar").innerHTML=
+hotbar.map((t,i)=>`
+<div class="slot ${t===currentTool?"active":""}" onclick="selectSlot(${i})">
+<b>${i+1}</b><br>${t?tools[t].emoji+" "+t:"Prázdné"}
+</div>`).join("");
+
+renderRecipes();
+}
+
+function selectSlot(i){
+if(i<0||i>=hotbar.length)return;
+currentTool=hotbar[i]||null;
+update();
+}
+
+function addTool(t){
+if(hotbar.includes(t))return true;
+const slot=hotbar.indexOf(null);
+if(slot<0)return false;
+hotbar[slot]=t;
+return true;
+}
+
+const recipes=[
+{name:"Prkna (2x)",cost:{Dřevo:1},give:{Prkna:2}},
+{name:"Tyčky (4x)",cost:{Prkna:2},give:{Tyčky:4}},
+{name:"Výrobní stůl",cost:{Prkna:4},give:{"Výrobní stůl":1}},
+{name:"Dřevěná sekera",cost:{Prkna:3,Tyčky:2},tool:"Dřevěná sekera",station:true},
+{name:"Dřevěný krumpáč",cost:{Prkna:3,Tyčky:2},tool:"Dřevěný krumpáč",station:true},
+{name:"Motyka",cost:{Prkna:2,Tyčky:2},tool:"Motyka",station:true},
+{name:"Meč",cost:{Prkna:2,Tyčky:1},tool:"Meč",station:true},
+{name:"Kamenná sekera",cost:{Kámen:3,Tyčky:2},tool:"Kamenná sekera",station:true},
+{name:"Kamenný krumpáč",cost:{Kámen:3,Tyčky:2},tool:"Kamenný krumpáč",station:true},
+{name:"Železná sekera",cost:{Železo:3,Tyčky:2},tool:"Železná sekera",station:true},
+{name:"Železný krumpáč",cost:{Železo:3,Tyčky:2},tool:"Železný krumpáč",station:true},
+{name:"Diamantový krumpáč",cost:{Diamant:3,Tyčky:2},tool:"Diamantový krumpáč",station:true}
+];
+
+function afford(cost){
+return Object.entries(cost).every(([k,v])=>inventory[k]>=v);
+}
+
+function renderRecipes(){
+document.getElementById("recipes").innerHTML=
+recipes.filter(r=>!r.station).map(r=>{
+const i=recipes.indexOf(r);
+const enabled=afford(r.cost);
+return `<button style="width:100%;text-align:left"
+${enabled?"":"disabled"} onclick="craft(${i})">
+${r.name}<br><span class="small">${Object.entries(r.cost).map(([k,v])=>k+" "+v).join(", ")}</span>
+</button>`;
+}).join("");
+}
+
+function renderBenchRecipes(){
+document.getElementById("benchRecipes").innerHTML=
+recipes.filter(r=>r.station).map(r=>{
+const i=recipes.indexOf(r);
+const enabled=afford(r.cost)&&(!r.tool||hotbar.includes(null)||hotbar.includes(r.tool));
+return `<button ${enabled?"":"disabled"} onclick="craft(${i})">
+${r.name}<br><span class="small">${Object.entries(r.cost).map(([k,v])=>k+" "+v).join(", ")}</span>
+</button>`;
+}).join("");
+}
+
+function craft(i){
+const r=recipes[i];
+if(r.station&&!benchActive){msg("Nejdříve otevři pracovní stůl!");return;}
+if(!afford(r.cost)){msg("Nemáš dost materiálů!");return;}
+if(r.tool&&!hotbar.includes(r.tool)&&!hotbar.includes(null)){msg("Hotbar je plný!");return;}
+
+for(const [k,v] of Object.entries(r.cost))inventory[k]-=v;
+
+if(r.give){
+for(const [k,v] of Object.entries(r.give))inventory[k]+=v;
+}
+
+if(r.tool){
+addTool(r.tool);
+currentTool=r.tool;
+durability[r.tool]??=tools[r.tool].dur;
+}
+
+msg("Vyrobeno: "+r.name);
+update();
+renderBenchRecipes();
+}
+
+// KOSTKOVANÉ SUROVINY
+
+function addNode(type,x,z){
+const group=new THREE.Group();
+group.position.set(x,Math.floor(terrainHeight(x,z))+1,z);
+const hp={tree:3,stone:4,iron:5,diamond:7}[type];
+
+function cube(w,h,d,color,y,x=0,z=0){
+const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
+mesh.position.set(x,y,z);
+mesh.castShadow=true;
+mesh.receiveShadow=true;
+group.add(mesh);
+}
+
+if(type==="tree"){
+cube(.8,2.5,.8,0x79502a,1.25);
+cube(2.5,1.5,2.5,0x176b29,3);
+cube(2,1.5,2,0x287d31,4.2);
+cube(1.3,1.2,1.3,0x358c38,5.2);
+}else{
+const colors={stone:0x858585,iron:0x98735e,diamond:0x28dce9};
+cube(1.4,1.4,1.4,colors[type],.7);
+if(type==="iron"){
+cube(.3,.3,.3,0xc58a5d,.7,.25,.25);
+cube(.25,.25,.25,0xc58a5d,.35,-.3,-.25);
+}
+if(type==="diamond"){
+cube(.3,.3,.3,0x9fffff,.7,.25,.25);
+cube(.25,.25,.25,0x9fffff,.35,-.3,-.25);
+}
+}
+scene.add(group);
+objects.push({group,type,hp,alive:true});
+}
+
+for(let i=0;i<75;i++){
+const x=(Math.random()-.5)*75;
+const z=(Math.random()-.5)*75;
+if(Math.hypot(x,z)>5)addNode("tree",x,z);
+}
+for(let i=0;i<18;i++)addNode("stone",(Math.random()-.5)*70,(Math.random()-.5)*70);
+
+// Rudy se generuji nahodne uvnitr jeskyni; kazda jeskyn ma nejmene dve.
+function addCaveOre(type,cave,dx,dz){
+ const group=new THREE.Group();
+ group.position.set(cave.x+dx,1.2,cave.z+dz);
+ const base=new THREE.Mesh(
+   new THREE.BoxGeometry(1.05,1.05,1.05),
+   mat(type==="iron"?0x756052:0x176f83)
+ );
+ base.castShadow=true;
+ group.add(base);
+ const oreColor=mat(type==="iron"?0xc58a5d:0x9fffff);
+ for(let k=0;k<3;k++){
+   const fleck=new THREE.Mesh(new THREE.BoxGeometry(.24,.24,.24),oreColor);
+   fleck.position.set((Math.random()-.5)*.8,(Math.random()-.5)*.8,.56);
+   group.add(fleck);
+ }
+ scene.add(group);
+ objects.push({group,type,hp:type==="iron"?5:7,alive:true});
+}
+for(const cave of caveCenters){
+ const count=2+Math.floor(Math.random()*3);
+ for(let i=0;i<count;i++){
+   const angle=Math.random()*Math.PI*2;
+   const radius=1+Math.random()*2.2;
+   addCaveOre(Math.random()<.7?"iron":"diamond",cave,
+     Math.cos(angle)*radius,Math.sin(angle)*radius);
+ }
+}
+
+// STAVĚNÍ BLOKŮ PRAVÝM TLAČÍTKEM
+function chooseBlock(name){
+ buildBlock=name;
+ document.getElementById("buildInfo").textContent=
+   "Vybraný blok: "+name+" ("+inventory[name]+")";
+ msg("Vybrán blok: "+name);
+}
+function placeBuildBlock(){
+ if(!locked)return;
+ if(inventory[buildBlock]<=0){msg("Nemáš žádné bloky typu "+buildBlock+"!");return;}
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const candidates=[];
+ objects.filter(o=>o.alive).forEach(o=>o.group.traverse(m=>{if(m.isMesh)candidates.push(m);}));
+ candidates.push(...worldBlocks,...placedBlocks);
+ const hits=raycaster.intersectObjects(candidates,false);
+ if(!hits.length||hits[0].distance>7){msg("Zaměř se na blok, vedle kterého chceš stavět.");return;}
+ const hit=hits[0];
+ const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+ const pos=hit.object.position.clone().add(normal.multiplyScalar(2));
+ pos.x=Math.round(pos.x/2)*2;
+ pos.y=Math.round(pos.y/2)*2;
+ pos.z=Math.round(pos.z/2)*2;
+ if(camera.position.distanceTo(pos)<1.5){msg("Nemůžeš stavět přímo do sebe!");return;}
+ if(placedBlocks.some(b=>b.position.distanceTo(pos)<.2)){msg("Na tomto místě už blok je.");return;}
+ const colors={"Hlína":0x80502d,"Stavební kámen":0x858585,"Dřevěný blok":0x895b32};
+ const block=new THREE.Mesh(blockGeo,mat(colors[buildBlock]));
+ block.position.copy(pos); block.castShadow=true; block.receiveShadow=true;
+ block.userData={worldBlock:true,kind:buildBlock==="Hlína"?"dirt":buildBlock==="Stavební kámen"?"stone":"wood",blockName:buildBlock};
+ scene.add(block); placedBlocks.push(block);
+ inventory[buildBlock]--;
+ update();
+ document.getElementById("buildInfo").textContent=
+   "Vybraný blok: "+buildBlock+" ("+inventory[buildBlock]+")";
+}
+document.addEventListener("contextmenu",e=>e.preventDefault());
+
+// PRACOVNÍ STŮL
+
+function createTable(){
+const group=new THREE.Group();
+const wood=mat(0x87532c);
+
+function block(w,h,d,x,y,z,color){
+const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),color);
+mesh.position.set(x,y,z);
+mesh.castShadow=true;
+group.add(mesh);
+}
+
+block(1.6,.25,1.2,0,1,0,wood);
+
+for(const x of [-.6,.6]){
+for(const z of [-.4,.4]){
+block(.15,1,.15,x,.5,z,wood);
+}
+}
+return group;
+}
+
+function tablePosition(){
+const direction=new THREE.Vector3(0,0,-1);
+direction.applyQuaternion(camera.quaternion);
+const p=camera.position.clone().add(direction.multiplyScalar(3));
+p.y=0;
+return p;
+}
+
+function placeTable(){
+if(!inventory["Výrobní stůl"]){msg("Nejdříve vyrob pracovní stůl!");return;}
+if(hasBench||placing){msg("Stůl už máš!");return;}
+
+placing=true;
+preview=createTable();
+
+preview.traverse(o=>{
+if(o.isMesh){
+o.material=o.material.clone();
+o.material.transparent=true;
+o.material.opacity=.5;
+}
+});
+
+scene.add(preview);
+msg("Klikni do světa pro položení stolu!");
+}
+
+function finishTable(){
+if(!placing)return;
+const p=tablePosition();
+
+if(Math.hypot(p.x,p.z)<1.5){msg("Sem stůl položit nemůžeš!");return;}
+
+scene.remove(preview);
+preview=null;
+bench=createTable();
+bench.position.copy(p);
+scene.add(bench);
+
+inventory["Výrobní stůl"]--;
+hasBench=true;
+placing=false;
+
+msg("Stůl položen! Přijď k němu a stiskni E.");
+update();
+}
+
+function useBench(){
+if(!hasBench||!bench){msg("Nemáš položený pracovní stůl!");return;}
+
+const distance=camera.position.distanceTo(bench.position);
+if(distance>5){msg("Musíš být blíž k pracovnímu stolu!");return;}
+
+if(benchActive){
+closeBench();
+}else{
+benchActive=true;
+document.getElementById("benchScreen").style.display="flex";
+renderBenchRecipes();
+msg("Pracovní stůl otevřen!");
+}
+}
+
+function closeBench(){
+benchActive=false;
+document.getElementById("benchScreen").style.display="none";
+msg("Pracovní stůl zavřen!");
+}
+
+// ROZBITÍ NÁSTROJE
+
+function breakTool(){
+const broken=currentTool;
+const index=hotbar.indexOf(broken);
+
+if(index!==-1)hotbar[index]=null;
+
+delete durability[broken];
+
+const next=hotbar.find(t=>t!==null);
+currentTool=next||null;
+
+msg("💥 Nástroj "+broken+" se rozbil!");
+update();
+}
+
+// TĚŽENÍ
+
+const raycaster=new THREE.Raycaster();
+
+function target(){
+raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+const candidates=[];
+
+objects.filter(o=>o.alive).forEach(o=>{
+o.group.traverse(m=>{
+if(m.isMesh)candidates.push({mesh:m,node:o});
+});
+});
+
+const hits=raycaster.intersectObjects(candidates.map(c=>c.mesh));
+if(!hits.length||hits[0].distance>6)return null;
+
+return candidates.find(c=>c.mesh===hits[0].object)?.node||null;
+}
+
+function mine(){
+if(!locked)return;
+
+// Bloky se těží postupně podle materiálu; samotné dokončení řídí mineBlock().
+raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+const blockHits=raycaster.intersectObjects([...worldBlocks,...placedBlocks],false);
+if(blockHits.length && blockHits[0].distance<=6) return;
+
+if(!currentTool){
+ msg("Prázdnou rukou můžeš těžit hlínu a trávu.");
+ return;
+}
+
+const n=target();
+if(!n){msg("Nic není v dosahu!");return;}
+
+const t=tools[currentTool];
+const d=durability[currentTool]??t.dur;
+
+if(d<=0){breakTool();return;}
+
+if(n.type==="tree"&&t.type!=="axe"){msg("Potřebuješ sekeru!");return;}
+if(n.type!=="tree"&&t.type!=="pick"){msg("Potřebuješ krumpáč!");return;}
+if(n.type==="iron"&&t.power<2){msg("Potřebuješ kamenný krumpáč!");return;}
+if(n.type==="diamond"&&t.power<3){msg("Potřebuješ železný krumpáč!");return;}
+
+durability[currentTool]--;
+
+if(durability[currentTool]<=0){
+breakTool();
+return;
+}
+
+n.hp-=t.power;
+
+if(n.hp<=0){
+const drops={
+tree:["Dřevo",2],
+stone:["Kámen",2],
+iron:["Železo",1],
+diamond:["Diamant",1]
+};
+
+const [item,count]=drops[n.type];
+inventory[item]+=count;
+scene.remove(n.group);
+n.alive=false;
+msg("Získal jsi "+count+"x "+item+"!");
+}else{
+msg("Zbývá životů suroviny: "+n.hp);
+}
+
+update();
+}
+
+// POSTUPNÉ TĚŽENÍ BLOKŮ – každý materiál má jinou dobu rozbití.
+function mineBlock(dt){
+ if(!miningHeld || !locked) return;
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=raycaster.intersectObjects([...worldBlocks,...placedBlocks],false);
+ if(!hits.length || hits[0].distance>6){ miningBlock=null; miningProgress=0; return; }
+ const block=hits[0].object;
+ const kind=block.userData.kind || "stone";
+ const handAllowed=kind==="dirt" || kind==="grass";
+ if(!currentTool && !handAllowed){
+   miningBlock=null; miningProgress=0;
+   document.getElementById("target").textContent="Rukou můžeš těžit jen hlínu a trávu";
+   return;
+ }
+ if(miningBlock!==block){ miningBlock=block; miningProgress=0; }
+ let required=blockMineTimes[kind] ?? 2.6;
+ if(currentTool){
+   const tool=tools[currentTool];
+   if(tool.type==="pick") required/=1+tool.power*.65;
+   else if(tool.type==="axe" && kind==="wood") required/=1+tool.power*.7;
+   else required*=1.8;
+ }
+ miningProgress+=dt;
+ document.getElementById("target").textContent=`Těžení ${kind}: ${Math.min(100,Math.floor(miningProgress/required*100))}%`;
+ if(miningProgress>=required){
+   scene.remove(block);
+   let i=worldBlocks.indexOf(block); if(i!==-1)worldBlocks.splice(i,1);
+   i=placedBlocks.indexOf(block); if(i!==-1)placedBlocks.splice(i,1);
+   const drops={grass:"Hlína",dirt:"Hlína",stone:"Kámen",wood:"Dřevěný blok"};
+   const drop=drops[kind] || block.userData.blockName || "Kámen";
+   if(inventory[drop]!==undefined) inventory[drop]++;
+   miningBlock=null; miningProgress=0;
+   msg("Získal jsi 1x "+drop+"!");
+   update();
+ }
+}
+
+// OVLÁDÁNÍ
+
+function startGame(){
+gameStarted=true;
+document.getElementById("start").style.display="none";
+renderer.domElement.requestPointerLock();
+}
+
+document.addEventListener("pointerlockchange",()=>{
+locked=document.pointerLockElement===renderer.domElement;
+});
+
+renderer.domElement.addEventListener("click",()=>{
+if(placing){finishTable();return;}
+if(!locked&&document.getElementById("start").style.display==="none"){
+renderer.domElement.requestPointerLock();
+}
+});
+
+document.addEventListener("mousemove",e=>{
+if(!locked)return;
+yaw-=e.movementX*.002;
+pitch-=e.movementY*.002;
+pitch=Math.max(-1.3,Math.min(1.3,pitch));
+camera.rotation.set(pitch,yaw,0,"YXZ");
+});
+
+document.addEventListener("keydown",e=>{
+keys[e.code]=true;
+if(e.repeat)return;
+if(e.code==="Space"){e.preventDefault();if(gameStarted&&!benchActive)jumpQueued=true;}
+
+if(e.code.startsWith("Digit"))selectSlot(Number(e.code.slice(5))-1);
+
+if(e.code==="KeyE"){
+if(benchActive)closeBench();
+else useBench();
+}
+});
+
+document.addEventListener("keyup",e=>{
+keys[e.code]=false;
+});
+
+document.addEventListener("mousedown",e=>{
+if(e.button===2){placeBuildBlock();return;}
+if(e.button!==0)return;
+if(placing){finishTable();return;}
+if(locked){
+ miningHeld=true;
+ miningBlock=null; miningProgress=0;
+ mine();
+}
+});
+document.addEventListener("mouseup",e=>{
+ if(e.button===0){ miningHeld=false; miningBlock=null; miningProgress=0; }
+});
+window.addEventListener("blur",()=>{miningHeld=false;miningBlock=null;miningProgress=0;});
+
+// HLAVNÍ SMYČKA
+
+const clock=new THREE.Clock();
+
+function animate(){
+requestAnimationFrame(animate);
+const dt=Math.min(clock.getDelta(),.05);
+
+if(locked){
+mineBlock(dt);
+}
+
+// Pohyb a fyzika hráče.
+if(gameStarted && !benchActive){
+ const speed=7*dt;
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+
+ // Nejvyšší povrch, který podpírá jakoukoli část hráčova půdorysu.
+ // Díky tomu hráč nezačne padat, dokud skutečně nepřejde celým tělem přes okraj.
+ function groundForPlayer(x,z){
+   let highest=-Infinity;
+   const minX=x-PLAYER_RADIUS, maxX=x+PLAYER_RADIUS;
+   const minZ=z-PLAYER_RADIUS, maxZ=z+PLAYER_RADIUS;
+   for(const b of [...worldBlocks,...placedBlocks]){
+     if(b.userData.liquid)continue;
+     const halfX=(b.geometry.parameters.width||2)/2;
+     const halfY=(b.geometry.parameters.height||2)/2;
+     const halfZ=(b.geometry.parameters.depth||2)/2;
+     const overlapsXZ=
+       maxX>b.position.x-halfX+0.001 && minX<b.position.x+halfX-0.001 &&
+       maxZ>b.position.z-halfZ+0.001 && minZ<b.position.z+halfZ-0.001;
+     if(overlapsXZ)highest=Math.max(highest,b.position.y+halfY);
+   }
+   return highest;
+ }
+
+ // Kontrola pevných bloků v prostoru postavy. Podlaha pod chodidly
+ // není boční překážka, takže hráč nezůstane zaseknutý na hraně.
+ function collidesAt(x,z,feet){
+   const head=feet+PLAYER_HEIGHT;
+   const minX=x-PLAYER_RADIUS, maxX=x+PLAYER_RADIUS;
+   const minZ=z-PLAYER_RADIUS, maxZ=z+PLAYER_RADIUS;
+   for(const b of [...worldBlocks,...placedBlocks]){
+     if(b.userData.liquid)continue;
+     const halfX=(b.geometry.parameters.width||2)/2;
+     const halfY=(b.geometry.parameters.height||2)/2;
+     const halfZ=(b.geometry.parameters.depth||2)/2;
+     const blockTop=b.position.y+halfY;
+     const blockBottom=b.position.y-halfY;
+     // Blok, jehož vršek je na úrovni chodidel nebo níže, je podlaha.
+     if(blockTop<=feet+0.025)continue;
+     const overlapsXZ=
+       maxX>b.position.x-halfX+0.001 && minX<b.position.x+halfX-0.001 &&
+       maxZ>b.position.z-halfZ+0.001 && minZ<b.position.z+halfZ-0.001;
+     const overlapsY=head>blockBottom+0.025 && feet<blockTop-0.025;
+     if(overlapsXZ&&overlapsY)return true;
+   }
+   return false;
+ }
+
+ function movePlayer(dx,dz){
+   const nx=Math.max(-79,Math.min(79,camera.position.x+dx));
+   const nz=Math.max(-79,Math.min(79,camera.position.z+dz));
+   const feet=camera.position.y-PLAYER_EYE_HEIGHT;
+
+   function tryMove(x,z){
+     const ground=groundForPlayer(x,z);
+     // Nedovolí vyskočit na blok vyšší než 2 bloky.
+     if(Number.isFinite(ground)&&ground-feet>2.05)return false;
+     // Při výstupu na schod kontrolujeme kolizi až v nové výšce chodidel.
+     const collisionFeet=Number.isFinite(ground)&&ground>feet?ground:feet;
+     if(collidesAt(x,z,collisionFeet))return false;
+
+     camera.position.x=x;
+     camera.position.z=z;
+
+     // Na stejné nebo nižší zemi necháme gravitaci pracovat.
+     // Na malý schod nahoru hráče bezpečně postavíme.
+     if(Number.isFinite(ground)&&ground>feet+0.08&&ground-feet<=2.05){
+       camera.position.y=ground+PLAYER_EYE_HEIGHT;
+       verticalVelocity=0;
+     }
+     return true;
+   }
+
+   // Oddělené osy umožňují klouzat podél stěn a rohů.
+   if(dx!==0)tryMove(nx,camera.position.z);
+   if(dz!==0)tryMove(camera.position.x,nz);
+ }
+
+ if(keys.KeyW)movePlayer(forward.x*speed,forward.z*speed);
+ if(keys.KeyS)movePlayer(-forward.x*speed,-forward.z*speed);
+ if(keys.KeyA)movePlayer(-right.x*speed,-right.z*speed);
+ if(keys.KeyD)movePlayer(right.x*speed,right.z*speed);
+
+ // Skok lze provést pouze při stání na zemi.
+ let feet=camera.position.y-PLAYER_EYE_HEIGHT;
+ let ground=groundForPlayer(camera.position.x,camera.position.z);
+ const grounded=Number.isFinite(ground)&&Math.abs(feet-ground)<=0.09&&verticalVelocity<=0;
+ if(jumpQueued){
+   if(grounded){
+     verticalVelocity=JUMP_SPEED;
+     feet=camera.position.y-PLAYER_EYE_HEIGHT;
+   }
+   jumpQueued=false;
+ }
+
+ // Gravitace a bezpečné přistání na nejbližším povrchu pod hráčem.
+ verticalVelocity-=GRAVITY*dt;
+ let nextFeet=feet+verticalVelocity*dt;
+ ground=groundForPlayer(camera.position.x,camera.position.z);
+ if(Number.isFinite(ground)&&verticalVelocity<=0&&feet>=ground-0.06&&nextFeet<=ground){
+   nextFeet=ground;
+   verticalVelocity=0;
+ }
+
+ // Pád mimo mapu hráče vrátí na začátek.
+ if(nextFeet< -18){
+   const respawnGround=groundHeightAt(0,8);
+   camera.position.set(0,(Number.isFinite(respawnGround)?respawnGround:2)+PLAYER_EYE_HEIGHT,8);
+   verticalVelocity=0;
+   jumpQueued=false;
+ }else{
+   camera.position.y=nextFeet+PLAYER_EYE_HEIGHT;
+ }
+}
+const n=target();
+document.getElementById("target").textContent=n?
+({tree:"🌳 Strom",stone:"🪨 Kámen",iron:"⛏️ Železo",diamond:"💎 Diamant"}[n.type])
+:"Najdi surovinu";
+
+if(placing&&preview)preview.position.copy(tablePosition());
+
+if(hasBench&&bench){
+const d=camera.position.distanceTo(bench.position);
+document.getElementById("benchDistance").textContent=
+d<=5?"🟢 Stůl je blízko – stiskni E":"Stůl je daleko";
+}
+
+renderer.render(scene,camera);
+}
+
+window.addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+
+update();
+animate();
+</script>
+</body>
+</html>
